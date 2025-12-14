@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <title>PHP 프로그래밍 입문 - 장바구니</title>
 <link rel="stylesheet" type="text/css" href="./css/common.css">
+<!-- 토스페이먼츠 SDK 추가 -->
+<script src="https://js.tosspayments.com/v1/payment"></script>
 <style>
     /* 장바구니 스타일 */
     #cart_box {
@@ -76,8 +78,19 @@
             </thead>
             <tbody>
 <?php
+    $orderName = "";
+    $total_sum = 0;
+    
     if (isset($_SESSION["cart"]) && count($_SESSION["cart"]) > 0) {
-        $total_sum = 0;
+        $cart_count = count($_SESSION["cart"]);
+        $first_item_name = $_SESSION["cart"][0]["name"];
+        
+        if ($cart_count == 1) {
+            $orderName = $first_item_name;
+        } else {
+            $orderName = $first_item_name . " 외 " . ($cart_count - 1) . "건";
+        }
+        
         foreach ($_SESSION["cart"] as $key => $item) {
             $sum = $item["price"] * $item["qty"];
             $total_sum += $sum;
@@ -106,12 +119,47 @@
 
         <ul class="buttons">
             <button onclick="location.href='items.php'">쇼핑 계속하기</button>
-            <button onclick="alert('주문 기능은 구현되지 않았습니다.')">주문하기</button>
+            <button onclick="requestPayment()">주문하기</button>
         </ul>
 	</div> 
 </section> 
 <footer>
     <?php include "footer.php";?>
 </footer>
+
+<script>
+    var clientKey = 'test_ck_P9BRQmyarY2A9xaM4Xx78J07KzLN'; // 테스트 키
+    var tossPayments = TossPayments(clientKey);
+
+    function requestPayment() {
+        var totalAmount = <?=$total_sum?>;
+        var orderName = "<?=$orderName?>";
+        
+        if (totalAmount <= 0) {
+            alert("장바구니가 비어있습니다.");
+            return;
+        }
+
+        // 주문 ID 생성 (현재 시간 + 랜덤)
+        var orderId = 'ORDER_' + new Date().getTime();
+
+        tossPayments.requestPayment('카드', {
+            amount: totalAmount,
+            orderId: orderId,
+            orderName: orderName,
+            customerName: '구매자', // 실제로는 로그인한 유저 이름을 사용
+            successUrl: window.location.origin + '/example/order_success.php',
+            failUrl: window.location.origin + '/example/order_fail.php',
+        })
+        .catch(function (error) {
+            if (error.code === 'USER_CANCEL') {
+                alert('결제를 취소했습니다.');
+            } else {
+                alert('결제에 실패했습니다. 에러 코드: ' + error.code + ' 메시지: ' + error.message);
+            }
+        });
+    }
+</script>
+
 </body>
 </html>
